@@ -191,6 +191,7 @@
 | `GET /api/album/:slug` | 公开（不可遍历 `slug`） | 路径参数 `slug` | 脱敏专辑数据（无 hash 字段；若设密码则 `sideB.letter = null`、`hasSideBPasscode = true`） |
 | `POST /api/album/:slug/unlock` | 4 位数字密码 | `{ passcode: "1234" }` | `{ letter: string }`（带 `Cache-Control: no-store`） |
 | `GET /api/audio/:slug` | 公开（不可遍历 `slug`） | 路径参数 `slug`、可选 `Range` 请求头 | 音频二进制流（`200` 或 `206 Partial Content`，正确 `Content-Type` 与 `Accept-Ranges: bytes`） |
+| `POST /api/album/:slug/edit-session` | 6 位 `editToken` | `{ editToken }` | 完整可编辑专辑草稿（含明文 `sideB.letter`）、`editsRemaining`、`editExpiresAt`（带 `Cache-Control: no-store`） |
 | `PUT /api/album/:slug` | 6 位 `editToken` | `{ editToken, album: AlbumInput, audioAction?: "keep" \| "replace" \| "remove", audio? }` | `{ slug, editsRemaining, editExpiresAt, updatedAt }` |
 | `POST /api/admin/codes` | `Authorization: Bearer <ADMIN_SECRET>`（常量时间比对） | `{ count: 1..100, format?: "json" \| "txt" }` | JSON 数组或纯文本换行格式 `XXXX-XXXX`（用于直接导入小红书自动发货） |
 | `DELETE /api/admin/album/:slug` | `Authorization: Bearer <ADMIN_SECRET>`（常量时间比对） | 路径参数 `slug` | `{ deleted: true, slug }`（同步删除 `album:<slug>` 与 `audio:<slug>`，保留对应码的 `used` 状态防复用） |

@@ -1,0 +1,9 @@
+name = "vinyl-memory"
+compatibility_date = "2025-02-14"
+pages_build_output_dir = "dist"
+
+# 生产部署请在 Cloudflare Pages 控制台绑定 KV Namespace（变量名：VINYL_KV）并配置环境变量 ADMIN_SECRET
+# 本地开发可通过 `wrangler pages dev dist --kv VINYL_KV` 自动创建临时模拟命名空间
+# [[kv_namespaces]]
+# binding = "VINYL_KV"
+# id = "<请在 Cloudflare 控制台绑定实际 KV Namespace ID>"
