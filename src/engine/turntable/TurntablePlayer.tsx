@@ -108,13 +108,13 @@ export function TurntablePlayer({
   const handleFlipWithArm = () => {
     if (isFlipping || stage !== 'ready') return;
     setIsFlipping(true);
-    // 先让唱臂在 160ms 内抬离开盘面，再执行 3D 翻面
+    const delayMs = isPlaying ? 150 : 0;
     schedule(() => {
       onFlipSide();
-    }, 160);
+    }, delayMs);
     schedule(() => {
       setIsFlipping(false);
-    }, 760);
+    }, delayMs + 680);
   };
 
   const handlePointerDown = (e: React.PointerEvent) => {
@@ -164,38 +164,40 @@ export function TurntablePlayer({
             className="relative w-full max-w-[295px] cursor-pointer"
             onClick={handleOpenSleeve}
           >
-            {/* 封套内可丝滑抽出的黑胶唱片 */}
-            <div
-              className="pointer-events-none absolute top-[6%] right-0 h-[84%] w-[84%] rounded-full"
-              style={{
-                transform: `translate3d(${discTranslateX}px, ${stage === 'pulling' ? -8 : 0}px, 0) rotate(${discRotateDeg}deg) scale(${stage === 'pulling' ? 1.04 : 1})`,
-                opacity: stage === 'pulling' ? 0.96 : 1,
-                transition:
-                  dragStartX.current !== null && stage === 'sealed'
-                    ? 'none'
-                    : 'transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 520ms ease',
-                background:
-                  'repeating-radial-gradient(circle at center, #141414 0px, #141414 3px, #1F1E1C 4px, #151413 6px)',
-                boxShadow: '0 16px 32px rgba(0,0,0,0.36)',
-              }}
-            >
-              {/* 黑胶高光反光 */}
+            {/* 封套内可丝滑抽出的黑胶唱片（外层 aspect-square 锁定 1:1 正圆） */}
+            <div className="pointer-events-none absolute top-1/2 right-0 aspect-square w-[86%] -translate-y-1/2">
               <div
-                className="absolute inset-0 rounded-full opacity-20"
+                className="relative h-full w-full rounded-full"
                 style={{
+                  transform: `translate3d(${discTranslateX}px, ${stage === 'pulling' ? -8 : 0}px, 0) rotate(${discRotateDeg}deg) scale(${stage === 'pulling' ? 1.04 : 1})`,
+                  opacity: stage === 'pulling' ? 0.96 : 1,
+                  transition:
+                    dragStartX.current !== null && stage === 'sealed'
+                      ? 'none'
+                      : 'transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 520ms ease',
                   background:
-                    'conic-gradient(from 30deg, transparent 0deg, rgba(255,255,255,0.5) 30deg, transparent 70deg)',
-                }}
-              />
-              {/* 唱片中心标贴 */}
-              <div
-                className="absolute inset-[33%] flex items-center justify-center rounded-full border"
-                style={{
-                  backgroundColor: theme.accent,
-                  borderColor: 'rgba(255,255,255,0.22)',
+                    'repeating-radial-gradient(circle at center, #141414 0px, #141414 3px, #1F1E1C 4px, #151413 6px)',
+                  boxShadow: '0 16px 32px rgba(0,0,0,0.36)',
                 }}
               >
-                <span className="h-2.5 w-2.5 rounded-full bg-[#1B1917]" />
+                {/* 黑胶高光反光 */}
+                <div
+                  className="absolute inset-0 rounded-full opacity-20"
+                  style={{
+                    background:
+                      'conic-gradient(from 30deg, transparent 0deg, rgba(255,255,255,0.5) 30deg, transparent 70deg)',
+                  }}
+                />
+                {/* 唱片中心标贴 */}
+                <div
+                  className="absolute inset-[33%] flex items-center justify-center rounded-full border"
+                  style={{
+                    backgroundColor: theme.accent,
+                    borderColor: 'rgba(255,255,255,0.22)',
+                  }}
+                >
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#1B1917]" />
+                </div>
               </div>
             </div>
 
@@ -358,115 +360,140 @@ export function TurntablePlayer({
                   boxShadow: 'inset 0 0 24px rgba(0,0,0,0.8)',
                 }}
               >
-                {/* 落盘进场容器 + 3D 透视翻面舞台 */}
+                {/* 落盘进场容器 + 外部抬升缩放壳 + 纯净 3D 翻面舞台 */}
                 <div
-                  className={`perspective-1000 h-[94%] w-[94%] ${
+                  className={`relative h-[94%] w-[94%] ${
                     stage === 'placing' ? 'disc-drop-in' : ''
                   }`}
                 >
-                  {/* 翻面 3D 变换容器：只控制 rotateY 与拿起悬浮 scale/shadow */}
+                  {/* 独立底层翻面投影 */}
                   <div
-                    className="preserve-3d relative h-full w-full"
+                    className="pointer-events-none absolute inset-1 rounded-full transition-all duration-500"
                     style={{
-                      transform: `translateY(${isFlipping ? '-10px' : '0px'}) scale(${isFlipping ? 1.07 : 1}) rotateY(${activeSide === 'B' ? '180deg' : '0deg'})`,
-                      transition:
-                        'transform 620ms cubic-bezier(0.34, 1.15, 0.64, 1), filter 400ms ease',
-                      filter: isFlipping
-                        ? 'drop-shadow(0 22px 24px rgba(0,0,0,0.62))'
-                        : 'none',
+                      backgroundColor: 'rgba(0,0,0,0.62)',
+                      transform: isFlipping ? 'translateY(14px) scale(0.94)' : 'scale(0.98)',
+                      opacity: isFlipping ? 0.55 : 0,
+                      filter: 'blur(12px)',
+                    }}
+                  />
+
+                  {/* 外部抬升缩放壳（与 3D 翻面节点完全隔离，避免干扰 rotateY） */}
+                  <div
+                    className="h-full w-full transition-transform duration-300 ease-out"
+                    style={{
+                      transform: isFlipping
+                        ? 'translateY(-8px) scale(1.06)'
+                        : 'translateY(0) scale(1)',
                     }}
                   >
-                    {/* Side A 外层仅负责 3D 背面隐藏 */}
-                    <div
-                      onClick={() =>
-                        stage === 'ready' &&
-                        !isFlipping &&
-                        void (isPlaying ? onTogglePlay() : onStartPlay())
-                      }
-                      className="backface-hidden absolute inset-0 cursor-pointer rounded-full"
-                    >
-                      {/* Side A 内层独立承担 rotateZ 匀速旋转，永不覆盖父层 rotateY */}
+                    <div className="perspective-1000 h-full w-full">
+                      {/* 翻面 3D 变换容器：只控制 pure rotateY */}
                       <div
-                        className="vinyl-disc-spin relative h-full w-full rounded-full"
-                        data-spinning={isPlaying && !isFlipping ? 'true' : 'false'}
+                        className="preserve-3d relative h-full w-full"
                         style={{
-                          background:
-                            'repeating-radial-gradient(circle at center, #141414 0px, #141414 3px, #1F1E1C 4px, #151413 6px)',
-                          boxShadow: '0 8px 20px rgba(0,0,0,0.55)',
+                          transform: activeSide === 'B' ? 'rotateY(180deg)' : 'rotateY(0deg)',
+                          transition:
+                            'transform 640ms cubic-bezier(0.35, 1.1, 0.64, 1)',
                         }}
                       >
+                        {/* Side A 外层保持 preserve-3d，使子旋转层严格跟随 3D 背面隐藏 */}
                         <div
-                          className="pointer-events-none absolute inset-0 rounded-full opacity-22"
+                          onClick={() =>
+                            stage === 'ready' &&
+                            !isFlipping &&
+                            void (isPlaying ? onTogglePlay() : onStartPlay())
+                          }
+                          className="preserve-3d backface-hidden absolute inset-0 cursor-pointer rounded-full"
                           style={{
-                            background:
-                              'conic-gradient(from 35deg, transparent 0deg, rgba(255,255,255,0.48) 28deg, transparent 62deg, transparent 180deg, rgba(255,255,255,0.35) 210deg, transparent 245deg)',
-                          }}
-                        />
-                        <div
-                          className="absolute top-1/2 left-1/2 flex h-[38%] w-[38%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center overflow-hidden rounded-full border-2 p-1.5 text-center"
-                          style={{
-                            borderColor: theme.accent,
-                            backgroundColor: theme.sleeveBg,
+                            transform: 'translateZ(2px)',
+                            zIndex: activeSide === 'A' ? 2 : 1,
                           }}
                         >
-                          <img
-                            src={coverDataUrl}
-                            alt={title}
-                            className="absolute inset-0 h-full w-full object-cover opacity-30"
-                          />
-                          <span
-                            className="relative z-10 font-serif-cn line-clamp-2 px-1 text-[10px] leading-tight font-semibold"
-                            style={{ color: theme.textPrimary }}
+                          <div
+                            className="backface-hidden vinyl-disc-spin relative h-full w-full rounded-full"
+                            data-spinning={isPlaying && !isFlipping ? 'true' : 'false'}
+                            style={{
+                              background:
+                                'repeating-radial-gradient(circle at center, #141414 0px, #141414 3px, #1F1E1C 4px, #151413 6px)',
+                              boxShadow: '0 8px 20px rgba(0,0,0,0.55)',
+                            }}
                           >
-                            {title}
-                          </span>
-                          <span className="relative z-10 mt-1 h-2.5 w-2.5 rounded-full border border-black/30 bg-[#1B1917]" />
+                            <div
+                              className="pointer-events-none absolute inset-0 rounded-full opacity-22"
+                              style={{
+                                background:
+                                  'conic-gradient(from 35deg, transparent 0deg, rgba(255,255,255,0.48) 28deg, transparent 62deg, transparent 180deg, rgba(255,255,255,0.35) 210deg, transparent 245deg)',
+                              }}
+                            />
+                            <div
+                              className="absolute top-1/2 left-1/2 flex h-[38%] w-[38%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center overflow-hidden rounded-full border-2 p-1.5 text-center"
+                              style={{
+                                borderColor: theme.accent,
+                                backgroundColor: theme.sleeveBg,
+                              }}
+                            >
+                              <img
+                                src={coverDataUrl}
+                                alt={title}
+                                className="absolute inset-0 h-full w-full object-cover opacity-30"
+                              />
+                              <span
+                                className="relative z-10 font-serif-cn line-clamp-2 px-1 text-[10px] leading-tight font-semibold"
+                                style={{ color: theme.textPrimary }}
+                              >
+                                {title}
+                              </span>
+                              <span className="relative z-10 mt-1 h-2.5 w-2.5 rounded-full border border-black/30 bg-[#1B1917]" />
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
 
-                    {/* Side B 外层仅负责 rotateY(180deg) 与 backface-hidden */}
-                    <div
-                      onClick={() =>
-                        stage === 'ready' &&
-                        !isFlipping &&
-                        void (isPlaying ? onTogglePlay() : onStartPlay())
-                      }
-                      className="backface-hidden absolute inset-0 cursor-pointer rounded-full"
-                      style={{ transform: 'rotateY(180deg)' }}
-                    >
-                      {/* Side B 内层独立承担 rotateZ 匀速旋转 */}
-                      <div
-                        className="vinyl-disc-spin relative h-full w-full rounded-full"
-                        data-spinning={isPlaying && !isFlipping ? 'true' : 'false'}
-                        style={{
-                          background:
-                            'repeating-radial-gradient(circle at center, #141414 0px, #141414 3px, #1F1E1C 4px, #151413 6px)',
-                          boxShadow: '0 8px 20px rgba(0,0,0,0.55)',
-                        }}
-                      >
+                        {/* Side B 外层保持 preserve-3d + rotateY(180deg) + Z 轴分离 */}
                         <div
-                          className="pointer-events-none absolute inset-0 rounded-full opacity-22"
+                          onClick={() =>
+                            stage === 'ready' &&
+                            !isFlipping &&
+                            void (isPlaying ? onTogglePlay() : onStartPlay())
+                          }
+                          className="preserve-3d backface-hidden absolute inset-0 cursor-pointer rounded-full"
                           style={{
-                            background:
-                              'conic-gradient(from 120deg, transparent 0deg, rgba(255,255,255,0.45) 30deg, transparent 66deg, transparent 210deg, rgba(255,255,255,0.3) 245deg, transparent 280deg)',
-                          }}
-                        />
-                        <div
-                          className="absolute top-1/2 left-1/2 flex h-[38%] w-[38%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border-2 p-2 text-center"
-                          style={{
-                            borderColor: theme.accent,
-                            backgroundColor: theme.accent,
-                            color: theme.accentText,
+                            transform: 'rotateY(180deg) translateZ(2px)',
+                            zIndex: activeSide === 'B' ? 2 : 1,
                           }}
                         >
-                          <span className="font-mono-cn text-[9px] tracking-[0.22em] opacity-90">
-                            SIDE B
-                          </span>
-                          <span className="font-serif-cn mt-0.5 line-clamp-2 text-[10px] leading-tight font-semibold">
-                            {sideBTitle || '私密长笺'}
-                          </span>
-                          <span className="mt-1 h-2.5 w-2.5 rounded-full bg-[#1B1917]" />
+                          <div
+                            className="backface-hidden vinyl-disc-spin relative h-full w-full rounded-full"
+                            data-spinning={isPlaying && !isFlipping ? 'true' : 'false'}
+                            style={{
+                              background:
+                                'repeating-radial-gradient(circle at center, #141414 0px, #141414 3px, #1F1E1C 4px, #151413 6px)',
+                              boxShadow: '0 8px 20px rgba(0,0,0,0.55)',
+                            }}
+                          >
+                            <div
+                              className="pointer-events-none absolute inset-0 rounded-full opacity-22"
+                              style={{
+                                background:
+                                  'conic-gradient(from 120deg, transparent 0deg, rgba(255,255,255,0.45) 30deg, transparent 66deg, transparent 210deg, rgba(255,255,255,0.3) 245deg, transparent 280deg)',
+                              }}
+                            />
+                            <div
+                              className="absolute top-1/2 left-1/2 flex h-[38%] w-[38%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border-2 p-2 text-center"
+                              style={{
+                                borderColor: theme.accent,
+                                backgroundColor: theme.accent,
+                                color: theme.accentText,
+                              }}
+                            >
+                              <span className="font-mono-cn text-[9px] tracking-[0.22em] opacity-90">
+                                SIDE B
+                              </span>
+                              <span className="font-serif-cn mt-0.5 line-clamp-2 text-[10px] leading-tight font-semibold">
+                                {sideBTitle || '私密长笺'}
+                              </span>
+                              <span className="mt-1 h-2.5 w-2.5 rounded-full bg-[#1B1917]" />
+                            </div>
+                          </div>
                         </div>
                       </div>
                     </div>
