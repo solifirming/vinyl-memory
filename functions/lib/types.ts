@@ -57,6 +57,13 @@ export interface CodeRecord {
   usedAt?: string;
 }
 
+export interface PassphraseRecord {
+  passphrase: string;
+  dailyLimit: number;
+  enabled: boolean;
+  updatedAt: string;
+}
+
 export interface StoredAlbumRecord {
   slug: string;
   themeId: ThemeId;

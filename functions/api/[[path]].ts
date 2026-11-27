@@ -1,6 +1,7 @@
 import {
   handleAdminCreateCodes,
   handleAdminDeleteAlbum,
+  handleAdminSetPassphrase,
   handleCreateEditSession,
   handleGetAlbum,
   handleGetAudio,
@@ -69,6 +70,13 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       const body = await readJsonBody(request);
       return toWebResponse(
         await handleAdminCreateCodes(request.headers.get('Authorization'), body, ctx),
+      );
+    }
+
+    if (pathname === '/api/admin/passphrase' && method === 'POST') {
+      const body = await readJsonBody(request);
+      return toWebResponse(
+        await handleAdminSetPassphrase(request.headers.get('Authorization'), body, ctx),
       );
     }
 

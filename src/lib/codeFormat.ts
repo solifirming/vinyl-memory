@@ -16,6 +16,12 @@ export function isValidRedeemCode(raw: string): boolean {
   return Array.from(cleaned).every((ch) => SAFE_ALPHABET.includes(ch));
 }
 
+export function isValidPublishInput(raw: string): boolean {
+  const cleaned = normalizeCodeInput(raw);
+  if (cleaned.length < 4 || cleaned.length > 24) return false;
+  return /^[A-Z0-9]+$/.test(cleaned);
+}
+
 export function normalizeEditTokenInput(raw: string): string {
   return raw.replace(/[\s-]+/g, '').toUpperCase().slice(0, 6);
 }

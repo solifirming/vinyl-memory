@@ -1,4 +1,9 @@
-import type { CodeRecord, StoredAlbumRecord, StoredAudio } from '../types';
+import type {
+  CodeRecord,
+  PassphraseRecord,
+  StoredAlbumRecord,
+  StoredAudio,
+} from '../types';
 import type { StorageAdapter } from './adapter';
 
 interface AudioMetadata {
@@ -19,6 +24,46 @@ export class KvStorageAdapter implements StorageAdapter {
 
   async putCode(normalizedCode: string, record: CodeRecord): Promise<void> {
     await this.kv.put(`code:${normalizedCode}`, JSON.stringify(record));
+  }
+
+  async getPassphraseConfig(): Promise<PassphraseRecord | null> {
+    return this.kv.get<PassphraseRecord>('passphrase:config', 'json');
+  }
+
+  async putPassphraseConfig(record: PassphraseRecord): Promise<void> {
+    await this.kv.put('passphrase:config', JSON.stringify(record));
+  }
+
+  async getPassphraseUsage(dateKey: string): Promise<number> {
+    const rec = await this.kv.get<{ count?: number }>(
+      `passphrase:usage:${dateKey}`,
+      'json',
+    );
+    return typeof rec?.count === 'number' ? rec.count : 0;
+  }
+
+  async putPassphraseUsage(dateKey: string, count: number): Promise<void> {
+    await this.kv.put(
+      `passphrase:usage:${dateKey}`,
+      JSON.stringify({ count }),
+      { expirationTtl: 14 * 24 * 60 * 60 },
+    );
+  }
+
+  async getPassphraseRequest(requestId: string): Promise<string | null> {
+    const rec = await this.kv.get<{ slug?: string }>(
+      `passphrase:req:${requestId}`,
+      'json',
+    );
+    return rec?.slug ?? null;
+  }
+
+  async putPassphraseRequest(requestId: string, slug: string): Promise<void> {
+    await this.kv.put(
+      `passphrase:req:${requestId}`,
+      JSON.stringify({ slug }),
+      { expirationTtl: 7 * 24 * 60 * 60 },
+    );
   }
 
   async getAlbum(slug: string): Promise<StoredAlbumRecord | null> {

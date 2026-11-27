@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { AlertTriangle, Check, Copy, ExternalLink, Image as ImageIcon, Loader2, X } from 'lucide-react';
 import { VINYL_THEMES } from '../../data/themes';
 import { ApiClientError, publishAlbum } from '../../lib/api';
-import { formatRedeemCodeInput, isValidRedeemCode } from '../../lib/codeFormat';
+import { isValidPublishInput } from '../../lib/codeFormat';
 import { clearDraft } from '../../lib/draftDb';
 import type { AlbumDraft, PublishSuccessResponse } from '../../types/album';
 import { PosterModal } from '../viewer/PosterModal';
@@ -34,15 +34,15 @@ export function PublishModal({ open, onClose, draft }: PublishModalProps) {
   if (!open) return null;
 
   const handleCodeChange = (val: string) => {
-    setCodeInput(formatRedeemCodeInput(val));
+    setCodeInput(val.replace(/\s+/g, '').toUpperCase().slice(0, 28));
     setErrorMsg(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
-    if (!isValidRedeemCode(codeInput)) {
-      setErrorMsg('请输入完整的 8 位兑换码（注意不包含数字 0 和 1）');
+    if (!isValidPublishInput(codeInput)) {
+      setErrorMsg('请输入完整的兑换码或通用口令（4 到 24 位字母或数字）');
       return;
     }
 
@@ -94,10 +94,10 @@ export function PublishModal({ open, onClose, draft }: PublishModalProps) {
         <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: theme.sleeveBorder }}>
           <div>
             <h3 className="font-serif-cn text-lg font-semibold">
-              {result ? '专属黑胶唱片已刻录完成' : '输入兑换码生成专属唱片'}
+              {result ? '专属黑胶唱片已刻录完成' : '输入兑换码或口令生成唱片'}
             </h3>
             <p className="text-xs" style={{ color: theme.textMuted }}>
-              {result ? '请务必保存下方链接与一次性作者修改码' : '使用小红书订单自动发送的 8 位兑换码'}
+              {result ? '请务必保存下方链接与一次性作者修改码' : '使用小红书订单发送的兑换码或限时口令'}
             </p>
           </div>
           {!result && (
@@ -116,13 +116,13 @@ export function PublishModal({ open, onClose, draft }: PublishModalProps) {
           <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-4">
             <div>
               <label className="block text-xs font-medium" style={{ color: theme.textMuted }}>
-                8 位兑换码
+                兑换码或通用口令
               </label>
               <input
                 type="text"
                 value={codeInput}
                 onChange={(e) => handleCodeChange(e.target.value)}
-                placeholder="例如：ABCD-EFGH"
+                placeholder="例如：ABCD-EFGH 或口令"
                 autoComplete="off"
                 className="font-mono-cn mt-1.5 w-full rounded-xl border px-3.5 py-3 text-center text-lg font-semibold tracking-[0.2em] uppercase focus:outline-none"
                 style={{

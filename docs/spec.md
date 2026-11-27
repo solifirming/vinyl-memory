@@ -194,6 +194,7 @@
 | `POST /api/album/:slug/edit-session` | 6 位 `editToken` | `{ editToken }` | 完整可编辑专辑草稿（含明文 `sideB.letter`）、`editsRemaining`、`editExpiresAt`（带 `Cache-Control: no-store`） |
 | `PUT /api/album/:slug` | 6 位 `editToken` | `{ editToken, album: AlbumInput, audioAction?: "keep" \| "replace" \| "remove", audio? }` | `{ slug, editsRemaining, editExpiresAt, updatedAt }` |
 | `POST /api/admin/codes` | `Authorization: Bearer <ADMIN_SECRET>`（常量时间比对） | `{ count: 1..100, format?: "json" \| "txt" }` | JSON 数组或纯文本换行格式 `XXXX-XXXX`（用于直接导入小红书自动发货） |
+| `POST /api/admin/passphrase` | `Authorization: Bearer <ADMIN_SECRET>`（常量时间比对） | `{ passphrase, dailyLimit?: 1..500, enabled?: boolean }` | 设置/轮换/停用限时通用口令（适配小红书个人售卖固定文本发货，超每日限额返回 `429`） |
 | `DELETE /api/admin/album/:slug` | `Authorization: Bearer <ADMIN_SECRET>`（常量时间比对） | 路径参数 `slug` | `{ deleted: true, slug }`（同步删除 `album:<slug>` 与 `audio:<slug>`，保留对应码的 `used` 状态防复用） |
 
 ### 5.3 边缘缓存策略（降低 KV 读取消耗）

@@ -157,6 +157,46 @@ function parseByteRange(
   return { start, end };
 }
 
+function getBeijingDateKey(now: Date): string {
+  const utc8 = new Date(now.getTime() + 8 * 60 * 60 * 1000);
+  return utc8.toISOString().slice(0, 10);
+}
+
+async function tryRecoverIdempotentPublish(
+  slug: string,
+  requestId: string,
+  ctx: HandlerContext,
+): Promise<HandlerResponse | null> {
+  const existingAlbum = await ctx.storage.getAlbum(slug);
+  if (!existingAlbum || existingAlbum.editsRemaining !== INITIAL_EDITS) {
+    return null;
+  }
+  const recoveredToken = await deriveEditToken(
+    ctx.adminSecret,
+    existingAlbum.slug,
+    requestId,
+  );
+  const matches = await verifySaltedHash(
+    recoveredToken,
+    existingAlbum.editTokenSalt,
+    existingAlbum.editTokenHash,
+  );
+  if (!matches) return null;
+
+  return {
+    status: 200,
+    headers: NO_STORE_HEADERS,
+    body: {
+      slug: existingAlbum.slug,
+      url: `${ctx.publicOrigin.replace(/\/+$/, '')}/r/${existingAlbum.slug}`,
+      editToken: recoveredToken,
+      editExpiresAt: existingAlbum.editExpiresAt,
+      editsRemaining: existingAlbum.editsRemaining,
+      idempotent: true,
+    },
+  };
+}
+
 export async function handlePublish(
   rawBody: unknown,
   ctx: HandlerContext,
@@ -165,56 +205,64 @@ export async function handlePublish(
     throw new ApiError(500, 'INTERNAL_ERROR', '服务端密钥配置缺失');
   }
   const body = (rawBody && typeof rawBody === 'object' ? rawBody : {}) as Partial<PublishRequestBody>;
-  const normalizedCode = normalizeRedeemCode(String(body.code ?? ''));
+  const rawInput = typeof body.code === 'string' ? body.code.replace(/[\s-]+/g, '').toUpperCase() : '';
+  if (!rawInput) {
+    throw new ApiError(400, 'INVALID_CODE', '请输入兑换码或通用口令');
+  }
   const requestId = typeof body.requestId === 'string' ? body.requestId.trim() : '';
   if (requestId.length < 8 || requestId.length > 100) {
     throw new ApiError(400, 'INVALID_CODE', '缺少有效的请求幂等标识 requestId');
   }
 
-  const codeRecord = await ctx.storage.getCode(normalizedCode);
-  if (!codeRecord) {
-    throw new ApiError(
-      400,
-      'INVALID_CODE',
-      '兑换码无效，请核对小红书订单发卡内容（注意不含数字 0 和 1）',
-    );
-  }
+  const now = ctx.now ? ctx.now() : new Date();
+  const passphraseCfg = await ctx.storage.getPassphraseConfig();
+  const isPassphraseMode = Boolean(
+    passphraseCfg &&
+      passphraseCfg.enabled &&
+      constantTimeEqual(rawInput, passphraseCfg.passphrase),
+  );
 
-  if (codeRecord.status === 'used') {
-    if (codeRecord.requestId === requestId && codeRecord.slug) {
-      const existingAlbum = await ctx.storage.getAlbum(codeRecord.slug);
-      if (existingAlbum && existingAlbum.editsRemaining === INITIAL_EDITS) {
-        const recoveredToken = await deriveEditToken(
-          ctx.adminSecret,
-          existingAlbum.slug,
-          requestId,
-        );
-        const matches = await verifySaltedHash(
-          recoveredToken,
-          existingAlbum.editTokenSalt,
-          existingAlbum.editTokenHash,
-        );
-        if (matches) {
-          return {
-            status: 200,
-            headers: NO_STORE_HEADERS,
-            body: {
-              slug: existingAlbum.slug,
-              url: `${ctx.publicOrigin.replace(/\/+$/, '')}/r/${existingAlbum.slug}`,
-              editToken: recoveredToken,
-              editExpiresAt: existingAlbum.editExpiresAt,
-              editsRemaining: existingAlbum.editsRemaining,
-              idempotent: true,
-            },
-          };
-        }
-      }
+  let normalizedCode = '';
+  let codeRecord: CodeRecord | null = null;
+  let dateKey = '';
+  let currentUsage = 0;
+
+  if (isPassphraseMode && passphraseCfg) {
+    const existingSlug = await ctx.storage.getPassphraseRequest(requestId);
+    if (existingSlug) {
+      const recovered = await tryRecoverIdempotentPublish(existingSlug, requestId, ctx);
+      if (recovered) return recovered;
     }
-    throw new ApiError(
-      409,
-      'CODE_ALREADY_USED',
-      '该兑换码已被使用，如需重发链接请联系卖家核对订单',
-    );
+    dateKey = getBeijingDateKey(now);
+    currentUsage = await ctx.storage.getPassphraseUsage(dateKey);
+    if (currentUsage >= passphraseCfg.dailyLimit) {
+      throw new ApiError(
+        429,
+        'RATE_LIMITED',
+        '今日通用口令核销名额已满，请联系卖家更换或明日再试',
+      );
+    }
+  } else {
+    normalizedCode = normalizeRedeemCode(String(body.code ?? ''));
+    codeRecord = await ctx.storage.getCode(normalizedCode);
+    if (!codeRecord) {
+      throw new ApiError(
+        400,
+        'INVALID_CODE',
+        '兑换码无效，请核对小红书订单发卡内容（注意不含数字 0 和 1）',
+      );
+    }
+    if (codeRecord.status === 'used') {
+      if (codeRecord.requestId === requestId && codeRecord.slug) {
+        const recovered = await tryRecoverIdempotentPublish(codeRecord.slug, requestId, ctx);
+        if (recovered) return recovered;
+      }
+      throw new ApiError(
+        409,
+        'CODE_ALREADY_USED',
+        '该兑换码已被使用，如需重发链接请联系卖家核对订单',
+      );
+    }
   }
 
   const albumInput = validateAlbumInput(body.album);
@@ -232,7 +280,6 @@ export async function handlePublish(
     };
   }
 
-  const now = (ctx.now ? ctx.now() : new Date());
   const nowIso = now.toISOString();
   const editExpiresAt = new Date(now.getTime() + EDIT_WINDOW_MS).toISOString();
   const slug = await allocateUniqueSlug(ctx.storage);
@@ -287,14 +334,19 @@ export async function handlePublish(
     await ctx.storage.putAlbum(slug, albumRecord);
     albumWritten = true;
 
-    const updatedCode: CodeRecord = {
-      status: 'used',
-      slug,
-      requestId,
-      createdAt: codeRecord.createdAt,
-      usedAt: nowIso,
-    };
-    await ctx.storage.putCode(normalizedCode, updatedCode);
+    if (isPassphraseMode) {
+      await ctx.storage.putPassphraseRequest(requestId, slug);
+      await ctx.storage.putPassphraseUsage(dateKey, currentUsage + 1);
+    } else if (codeRecord) {
+      const updatedCode: CodeRecord = {
+        status: 'used',
+        slug,
+        requestId,
+        createdAt: codeRecord.createdAt,
+        usedAt: nowIso,
+      };
+      await ctx.storage.putCode(normalizedCode, updatedCode);
+    }
   } catch (err) {
     if (albumWritten) {
       await ctx.storage.deleteAlbum(slug).catch(() => undefined);
@@ -693,5 +745,55 @@ export async function handleAdminDeleteAlbum(
       deleted: true,
       slug,
     },
+  };
+}
+
+export async function handleAdminSetPassphrase(
+  authHeader: string | null,
+  rawBody: unknown,
+  ctx: HandlerContext,
+): Promise<HandlerResponse> {
+  assertAdminAuth(authHeader, ctx.adminSecret);
+
+  const body = (rawBody && typeof rawBody === 'object' ? rawBody : {}) as {
+    passphrase?: unknown;
+    dailyLimit?: unknown;
+    enabled?: unknown;
+  };
+  const enabled = body.enabled !== false;
+  const rawPass =
+    typeof body.passphrase === 'string'
+      ? body.passphrase.replace(/[\s-]+/g, '').toUpperCase()
+      : '';
+  if (enabled && (rawPass.length < 4 || rawPass.length > 24 || !/^[A-Z0-9]+$/.test(rawPass))) {
+    throw new ApiError(
+      400,
+      'INVALID_CODE',
+      '通用口令须为 4 到 24 位字母或数字',
+    );
+  }
+
+  const dailyLimit = Number(body.dailyLimit ?? 30);
+  if (!Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 500) {
+    throw new ApiError(
+      400,
+      'INVALID_CODE',
+      '每日限额必须为 1 到 500 之间的整数',
+    );
+  }
+
+  const nowIso = (ctx.now ? ctx.now() : new Date()).toISOString();
+  const record = {
+    passphrase: rawPass,
+    dailyLimit,
+    enabled,
+    updatedAt: nowIso,
+  };
+  await ctx.storage.putPassphraseConfig(record);
+
+  return {
+    status: 200,
+    headers: NO_STORE_HEADERS,
+    body: record,
   };
 }
