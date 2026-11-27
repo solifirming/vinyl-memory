@@ -391,11 +391,16 @@ export function AlbumEditor({
 
         {/* 1. 实体材质主题 */}
         <section
-          className="rounded-2xl border p-4 sm:p-5"
+          className="rounded-2xl border p-4 transition-colors duration-300 sm:p-5"
           style={{ backgroundColor: theme.surfaceBg, borderColor: theme.sleeveBorder }}
         >
-          <h2 className="font-serif-cn text-base font-semibold">1. 选择唱机与纸封套质感</h2>
-          <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-serif-cn text-base font-semibold">1. 选择唱机与纸封套质感</h2>
+            <span className="text-xs" style={{ color: theme.textMuted }}>
+              当前：{theme.name}
+            </span>
+          </div>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
             {THEME_LIST.map((item) => {
               const selected = draft.themeId === item.id;
               return (
@@ -403,27 +408,73 @@ export function AlbumEditor({
                   key={item.id}
                   type="button"
                   onClick={() => updateField('themeId', item.id as ThemeId)}
-                  className="flex items-start gap-3 rounded-xl border p-3 text-left transition"
+                  className="overflow-hidden rounded-xl border text-left transition-all active:scale-[0.99]"
                   style={{
                     borderColor: selected ? item.accent : theme.sleeveBorder,
-                    backgroundColor: selected
-                      ? theme.isDark
-                        ? 'rgba(255,255,255,0.06)'
-                        : '#FFFFFF'
-                      : 'transparent',
+                    borderWidth: selected ? '2px' : '1px',
+                    backgroundColor: item.pageBg,
+                    color: item.textPrimary,
                   }}
                 >
-                  <span
-                    className="mt-0.5 h-6 w-6 shrink-0 rounded-full border"
+                  {/* 迷你唱机 + 封套可视化预览条 */}
+                  <div
+                    className={`${item.plinthTextureClass} relative flex h-16 items-center justify-between border-b px-3`}
                     style={{
                       backgroundColor: item.plinthBg,
-                      borderColor: item.accent,
-                      boxShadow: `inset 0 0 0 4px ${item.accent}`,
+                      borderColor: item.sleeveBorder,
                     }}
-                  />
-                  <div>
-                    <div className="text-sm font-semibold">{item.name}</div>
-                    <div className="mt-0.5 text-[11px]" style={{ color: theme.textMuted }}>
+                  >
+                    <div className="relative flex items-center">
+                      <div
+                        className="relative z-10 h-10 w-10 rounded-[3px] border shadow-sm"
+                        style={{
+                          backgroundColor: item.sleeveBg,
+                          borderColor: item.sleeveBorder,
+                        }}
+                      >
+                        <span
+                          className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full"
+                          style={{ backgroundColor: item.accent }}
+                        />
+                      </div>
+                      <div className="-ml-4 flex h-9 w-9 items-center justify-center rounded-full bg-[#161514] shadow">
+                        <div
+                          className="h-4 w-4 rounded-full"
+                          style={{ backgroundColor: item.accent }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-1">
+                      <span
+                        className="block h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: item.tonearmMetal }}
+                      />
+                      {selected && (
+                        <span
+                          className="rounded-full px-1.5 py-0.5 text-[9px] font-semibold"
+                          style={{
+                            backgroundColor: item.accent,
+                            color: item.accentText,
+                          }}
+                        >
+                          已选
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="p-2.5">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-sm font-semibold">{item.name}</span>
+                      <span
+                        className="font-mono-cn text-[10px] opacity-75"
+                        style={{ color: item.textMuted }}
+                      >
+                        {item.subtitle}
+                      </span>
+                    </div>
+                    <div className="mt-1 text-[11px] leading-snug" style={{ color: item.textMuted }}>
                       {item.sceneHint}
                     </div>
                   </div>

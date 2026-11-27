@@ -108,21 +108,23 @@ export function AlbumViewer({
           onFlipSide={() => setActiveSide((s) => (s === 'A' ? 'B' : 'A'))}
         />
 
-        {/* A 面照片卡片 vs B 面长信与隐藏语音 */}
-        {activeSide === 'A' ? (
-          <PolaroidDeck theme={theme} photos={album.photos} />
-        ) : (
-          <SideBPanel
-            theme={theme}
-            slug={album.slug}
-            sideBTitle={album.sideBTitle}
-            hasPasscode={album.hasSideBPasscode}
-            initialLetter={album.sideBLetter}
-            hasSideBVoice={audio.hasSideBVoice}
-            sideBVoicePlaying={audio.sideBVoicePlaying}
-            onToggleSideBVoice={audio.toggleSideBVoice}
-          />
-        )}
+        {/* A 面照片卡片 vs B 面长信与隐藏语音（带切换浮现动效） */}
+        <div key={activeSide} className="side-panel-enter">
+          {activeSide === 'A' ? (
+            <PolaroidDeck theme={theme} photos={album.photos} />
+          ) : (
+            <SideBPanel
+              theme={theme}
+              slug={album.slug}
+              sideBTitle={album.sideBTitle}
+              hasPasscode={album.hasSideBPasscode}
+              initialLetter={album.sideBLetter}
+              hasSideBVoice={audio.hasSideBVoice}
+              sideBVoicePlaying={audio.sideBVoicePlaying}
+              onToggleSideBVoice={audio.toggleSideBVoice}
+            />
+          )}
+        </div>
 
         {/* 纯净录屏模式（?clean=1）下自动隐去推广与操作按钮，方便直接手机录屏发小红书 */}
         {!cleanCaptureMode && (
